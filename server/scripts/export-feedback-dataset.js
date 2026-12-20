@@ -1,9 +1,3 @@
-// Writes the learning-loop dataset to ai/model/feedback_dataset.json: PostgreSQL holds
-// the labels (the ai_feedback_dataset view), Node reads them out, and
-// ai/evaluate_model.py trains a candidate from the file. Python never connects to the
-// database, it stays a read-JSON-in, print-JSON-out script like predict.py.
-//
-//   node server/scripts/export-feedback-dataset.js
 
 const fs = require('fs');
 const path = require('path');

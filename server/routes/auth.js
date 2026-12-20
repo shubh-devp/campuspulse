@@ -3,71 +3,19 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 
 const db = require('../config/db');
-const { authMiddleware, roleMiddleware } = require('../middleware/auth');
+const { authMiddleware } = require('../middleware/auth');
 
 const router = express.Router();
 
 const SALT_ROUNDS = 10;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-// The token only carries the identity the app needs on every request
 function createToken(user) {
   return jwt.sign({ id: user.id, role: user.role }, process.env.JWT_SECRET, {
     expiresIn: process.env.JWT_EXPIRES_IN || '1d',
   });
 }
 
-// POST /api/auth/register
-// Admin only: creates a new user account with the specified role
-router.post('/register', roleMiddleware('admin'), async (req, res) => {
-  try {
-    const { name, email, password, department, phone, role } = req.body;
-
-    if (!name || !email || !password) {
-      return res.status(400).json({ message: 'Name, email and password are required' });
-    }
-
-    const cleanEmail = email.trim().toLowerCase();
-
-    if (!EMAIL_PATTERN.test(cleanEmail)) {
-      return res.status(400).json({ message: 'Please enter a valid email address' });
-    }
-
-    if (password.length < 6) {
-      return res.status(400).json({ message: 'Password must be at least 6 characters long' });
-    }
-
-    const existingUser = await db.query('SELECT id FROM users WHERE email = $1', [cleanEmail]);
-
-    if (existingUser.rows.length > 0) {
-      return res.status(409).json({ message: 'An account with this email already exists' });
-    }
-
-    // Default role to student if not specified or not valid
-    let userRole = 'student';
-    const validRoles = ['student', 'staff', 'admin'];
-    if (role && validRoles.includes(role)) {
-      userRole = role;
-    }
-
-    const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
-
-    const result = await db.query(
-      `INSERT INTO users (name, email, password_hash, role, department, phone)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING id, name, email, role, department, phone`,
-      [name.trim(), cleanEmail, passwordHash, userRole, department || null, phone || null]
-    );
-
-    res.status(201).json({
-      message: 'Registration successful',
-      user: result.rows[0],
-    });
-  } catch (error) {
-    console.error('Register error:', error.message);
-    res.status(500).json({ message: 'Could not create the account, please try again' });
-  }
-});
 
 // POST /api/auth/login
 router.post('/login', async (req, res) => {
@@ -133,7 +81,6 @@ router.get('/me', authMiddleware, async (req, res) => {
 });
 
 // POST /api/auth/register-student
-// Public registration for students only. Always creates role = student.
 router.post('/register-student', async (req, res) => {
   try {
     const { name, email, password, department, phone } = req.body

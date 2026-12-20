@@ -1,9 +1,6 @@
 import { Link } from 'react-router-dom'
 
-// Shared page heading. The breadcrumb trail is also the back navigation: every
-// crumb except the last one links to its parent page.
-//
-// crumbs = [{ label: 'My Complaints', to: '/student/complaints' }, { label: '#12' }]
+
 function PageHeader({ title, description, crumbs = [], actions }) {
   return (
     <div className="space-y-2">

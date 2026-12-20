@@ -2,7 +2,7 @@ const express = require('express');
 
 const router = express.Router();
 
-// Simple check to confirm the backend is up
+//to confirm the backend is on
 router.get('/', (req, res) => {
   res.json({
     status: 'ok',

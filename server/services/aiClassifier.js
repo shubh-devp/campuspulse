@@ -1,10 +1,8 @@
 const { runWarmScript } = require('./pythonBridge');
 
-// The only values the database accepts, so a strange answer never reaches it
 const CATEGORIES = ['Infrastructure', 'IT & Network', 'Sanitation', 'Electrical', 'General'];
 const PRIORITIES = ['low', 'medium', 'high', 'urgent'];
 
-// At most 4 of each, since they end up in the VARCHAR(150) summary
 function cleanEntities(entities) {
   const cleanList = (value) =>
     (Array.isArray(value) ? value : [])
@@ -18,7 +16,6 @@ function cleanEntities(entities) {
   };
 }
 
-// Returns null when the AI layer is unavailable, so the caller uses its defaults
 async function predictComplaint({ title, description }) {
   const result = await runWarmScript('predict.py', { title, description });
 

@@ -2,8 +2,6 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Card, Badge } from './ui'
 
-// How many items a group shows before it is folded away. Insights are only
-// useful if you can read them, and an eight-item list per group buries the page.
 const VISIBLE_ITEMS = 3
 
 function InsightItem({ item }) {
@@ -12,7 +10,7 @@ function InsightItem({ item }) {
       <p className="text-sm font-medium text-slate-900">{item.title}</p>
       <p className="mt-0.5 text-sm text-slate-600">{item.detail}</p>
 
-      {/* The figures the sentence was built from, so the claim can be checked */}
+   
       <dl className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
         {item.evidence.map((entry) => (
           <div key={entry.label} className="flex items-baseline gap-1.5">
@@ -69,14 +67,7 @@ function InsightGroup({ group }) {
   )
 }
 
-/**
- * Patterns found in the complaint data. Every item carries the numbers it was
- * derived from, so nothing here has to be taken on trust.
- *
- * These are campus-wide on purpose: the filters on the page narrow the charts,
- * but a pattern like "this area is getting worse" is only meaningful over the
- * whole set.
- */
+
 function AiInsights({ insights }) {
   if (!insights || insights.groups.length === 0) {
     return null
@@ -84,8 +75,8 @@ function AiInsights({ insights }) {
 
   return (
     <Card
-      title="Issue insights"
-      description={`Patterns in the complaint data. Each one shows the figures behind it. These are campus-wide, so the filters above do not change them. A change compares the last ${insights.windowDays} days with the ${insights.windowDays} before.`}
+      title="AI insights"
+      description={`Patterns found in the stored complaint data. Each one lists the figures behind it. Campus-wide, so the filters do not change them. A change compares the last ${insights.windowDays} days with the ${insights.windowDays} before.`}
     >
       <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-3">
         {insights.groups.map((group) => (
@@ -96,7 +87,6 @@ function AiInsights({ insights }) {
   )
 }
 
-// How each outcome of the retraining workflow is described to an admin
 const DECISIONS = {
   promote: { label: 'A better model was found', tone: 'success' },
   keep_current: { label: 'The model in use is still better', tone: 'neutral' },
@@ -104,8 +94,6 @@ const DECISIONS = {
   no_current_model: { label: 'No model to compare against', tone: 'info' },
 }
 
-// What the model predicted, what actually happened, and whether a candidate has been
-// measured against the model in use. Nothing is retrained automatically.
 function AiLearningLoop({ feedback }) {
   if (!feedback) {
     return null
@@ -124,7 +112,7 @@ function AiLearningLoop({ feedback }) {
 
   return (
     <Card
-      title="Model feedback"
+      title="AI learning loop"
       description="Every prediction is kept next to what actually happened, what a person corrected and what the student rated. That is the data a retrained model is measured against."
     >
       <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -135,7 +123,7 @@ function AiLearningLoop({ feedback }) {
             <p className="mt-0.5 text-xs text-slate-500">{cell.hint}</p>
           </div>
         ))}
-      </dl>
+     </dl>
 
       <div className="mt-5 border-t border-slate-100 pt-4">
         <div className="flex flex-wrap items-center gap-2">

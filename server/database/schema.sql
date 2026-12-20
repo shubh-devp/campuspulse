@@ -1,13 +1,7 @@
--- CampusPulse database schema
---
--- Apply with:
---   psql -U postgres -d campuspulse -f database/schema.sql
 
 BEGIN;
 
--- ---------------------------------------------------------------------------
--- users: students, staff and admins
--- ---------------------------------------------------------------------------
+
 CREATE TABLE IF NOT EXISTS users (
   id            SERIAL PRIMARY KEY,
   name          VARCHAR(100) NOT NULL,
@@ -21,9 +15,7 @@ CREATE TABLE IF NOT EXISTS users (
   updated_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
--- ---------------------------------------------------------------------------
--- issue_clusters: group of complaints describing the same problem
--- ---------------------------------------------------------------------------
+
 CREATE TABLE IF NOT EXISTS issue_clusters (
   id          SERIAL PRIMARY KEY,
   title       VARCHAR(150) NOT NULL,
@@ -37,9 +29,7 @@ CREATE TABLE IF NOT EXISTS issue_clusters (
   resolved_at TIMESTAMP
 );
 
--- ---------------------------------------------------------------------------
--- complaints
--- ---------------------------------------------------------------------------
+
 CREATE TABLE IF NOT EXISTS complaints (
   id               SERIAL PRIMARY KEY,
   user_id          INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -58,9 +48,7 @@ CREATE TABLE IF NOT EXISTS complaints (
   resolved_at      TIMESTAMP
 );
 
--- ---------------------------------------------------------------------------
--- complaint_images: optional photos attached to a complaint
--- ---------------------------------------------------------------------------
+
 CREATE TABLE IF NOT EXISTS complaint_images (
   id           SERIAL PRIMARY KEY,
   complaint_id INTEGER NOT NULL REFERENCES complaints(id) ON DELETE CASCADE,
@@ -69,9 +57,7 @@ CREATE TABLE IF NOT EXISTS complaint_images (
   uploaded_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
--- ---------------------------------------------------------------------------
--- complaint_status_history: audit trail of status changes
--- ---------------------------------------------------------------------------
+
 CREATE TABLE IF NOT EXISTS complaint_status_history (
   id           SERIAL PRIMARY KEY,
   complaint_id INTEGER NOT NULL REFERENCES complaints(id) ON DELETE CASCADE,
@@ -83,9 +69,7 @@ CREATE TABLE IF NOT EXISTS complaint_status_history (
   created_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
--- ---------------------------------------------------------------------------
--- assignments: which staff member handles which complaint
--- ---------------------------------------------------------------------------
+
 CREATE TABLE IF NOT EXISTS assignments (
   id           SERIAL PRIMARY KEY,
   complaint_id INTEGER NOT NULL REFERENCES complaints(id) ON DELETE CASCADE,
@@ -95,9 +79,7 @@ CREATE TABLE IF NOT EXISTS assignments (
   completed_at TIMESTAMP
 );
 
--- ---------------------------------------------------------------------------
--- ai_predictions: stored ML/NLP output for a complaint
--- ---------------------------------------------------------------------------
+
 CREATE TABLE IF NOT EXISTS ai_predictions (
   id           SERIAL PRIMARY KEY,
   complaint_id INTEGER NOT NULL REFERENCES complaints(id) ON DELETE CASCADE,
@@ -107,9 +89,7 @@ CREATE TABLE IF NOT EXISTS ai_predictions (
   created_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
--- ---------------------------------------------------------------------------
--- feedback: student rating after a complaint is resolved
--- ---------------------------------------------------------------------------
+
 CREATE TABLE IF NOT EXISTS feedback (
   id           SERIAL PRIMARY KEY,
   complaint_id INTEGER NOT NULL REFERENCES complaints(id) ON DELETE CASCADE,
@@ -120,10 +100,7 @@ CREATE TABLE IF NOT EXISTS feedback (
   UNIQUE (complaint_id, user_id)
 );
 
--- ---------------------------------------------------------------------------
--- Indexes for the queries the app will actually run
--- (users.email already has an index from its UNIQUE constraint)
--- ---------------------------------------------------------------------------
+
 CREATE INDEX IF NOT EXISTS idx_complaints_user_id          ON complaints(user_id);
 CREATE INDEX IF NOT EXISTS idx_complaints_status           ON complaints(status);
 CREATE INDEX IF NOT EXISTS idx_complaints_category         ON complaints(category);
@@ -136,13 +113,7 @@ CREATE INDEX IF NOT EXISTS idx_assignments_staff_id             ON assignments(s
 CREATE INDEX IF NOT EXISTS idx_ai_predictions_complaint_id      ON ai_predictions(complaint_id);
 CREATE INDEX IF NOT EXISTS idx_feedback_complaint_id           ON feedback(complaint_id);
 
--- ---------------------------------------------------------------------------
--- ai_feedback: a human correction of a stored prediction
---
--- Kept apart from ai_predictions, which is the model's own output: a correction
--- is an opinion about the model, not something the model produced. See
--- migrations/004_ai_feedback.sql.
--- ---------------------------------------------------------------------------
+
 CREATE TABLE IF NOT EXISTS ai_feedback (
   id                SERIAL PRIMARY KEY,
   complaint_id      INTEGER NOT NULL REFERENCES complaints(id) ON DELETE CASCADE,
@@ -160,15 +131,6 @@ CREATE TABLE IF NOT EXISTS ai_feedback (
 CREATE INDEX IF NOT EXISTS idx_ai_feedback_complaint_id ON ai_feedback(complaint_id);
 CREATE INDEX IF NOT EXISTS idx_ai_feedback_field        ON ai_feedback(field);
 
--- ---------------------------------------------------------------------------
--- ai_feedback_dataset: the training labels, one row per complaint
---
--- Joins what the model predicted, what actually happened, what the reporter
--- rated and what a human corrected, so the learning loop reads one view.
--- category_label_source tells the two kinds of label apart: 'ai_uncorrected'
--- rows are the model's own answer, 'human_corrected' rows are an independent
--- opinion and are the only ones worth trusting as a new label.
--- ---------------------------------------------------------------------------
 CREATE OR REPLACE VIEW ai_feedback_dataset AS
 SELECT
   c.id            AS complaint_id,

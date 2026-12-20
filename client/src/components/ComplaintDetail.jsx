@@ -1,13 +1,9 @@
-import { imageUrl } from '../api'
+import { API_ORIGIN } from '../api'
 import { Card } from './ui'
 import StatusTimeline from './StatusTimeline'
 import { StatusBadge, PriorityBadge, CategoryBadge } from './Badges'
 
-// The shared complaint record. Every role renders this and then adds its own
-// action panel through `children`, so a complaint looks the same everywhere.
-//
-// Sections: summary, duplicate/cluster notices, description, complaint details,
-// auto-triage, images, status history, feedback, then the caller's actions.
+// The shared complaint record.
 function Field({ label, children }) {
   return (
     <div className="flex flex-col gap-0.5 py-2">
@@ -179,13 +175,13 @@ function ComplaintDetail({
             {images.map((image) => (
               <a
                 key={image.id}
-                href={imageUrl(image.file_url)}
+                href={`${API_ORIGIN}${image.file_url}`}
                 target="_blank"
                 rel="noreferrer"
                 className="group block w-32"
               >
                 <img
-                  src={imageUrl(image.file_url)}
+                  src={`${API_ORIGIN}${image.file_url}`}
                   alt={image.file_name}
                   className="h-32 w-32 rounded-md border border-slate-200 object-cover transition-opacity group-hover:opacity-90"
                 />

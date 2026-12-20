@@ -23,8 +23,7 @@ import AdminProfile from './pages/AdminProfile'
 import NotificationsPage from './pages/NotificationsPage'
 import StudentComplaintDetail from './pages/StudentComplaintDetail'
 
-// The session itself (who is signed in and what role they have) is owned by
-// AppShell, which reads it on every render so a login takes effect straight away.
+
 function App() {
   return (
     <BrowserRouter>

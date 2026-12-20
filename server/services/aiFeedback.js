@@ -4,15 +4,7 @@ const path = require('path');
 const db = require('../config/db');
 const { CATEGORY_MODEL_TYPE, parseSummary } = require('./aiSummary');
 
-// Records what a human decided after the model had already answered. Reads the
-// ai_feedback_dataset view, which joins ai_predictions (what the model said) with
-// complaints, feedback and ai_feedback (what actually happened).
-//
-// Nothing here changes how a complaint is classified. Retraining is done by
-// ai/evaluate_model.py, and it only promotes a candidate measured to be better.
 
-// Same lists the classifier is limited to, so a correction can never introduce a
-// value the pipeline could not have produced.
 const CORRECTABLE_VALUES = {
   category: ['Infrastructure', 'IT & Network', 'Sanitation', 'Electrical', 'General'],
   priority: ['low', 'medium', 'high', 'urgent'],
@@ -24,8 +16,7 @@ function allowedValuesFor(field) {
   return CORRECTABLE_VALUES[field] || null;
 }
 
-// The text is built the way predict.py builds it, so a model trained on these rows
-// sees the same input it will see in production.
+
 async function readDataset(limit = 2000) {
   const result = await db.query(
     `SELECT complaint_id, title, description, location, status,
@@ -83,7 +74,7 @@ async function datasetSummary() {
   };
 }
 
-// Returns null when the workflow has never been run, which is not an error
+
 function readEvaluationReport() {
   try {
     return JSON.parse(fs.readFileSync(EVALUATION_REPORT_PATH, 'utf8'));
@@ -92,9 +83,7 @@ function readEvaluationReport() {
   }
 }
 
-// Only fields that actually changed get a row, so the table stays a record of
-// disagreements rather than of every save. The stored prediction is left untouched:
-// it is the evidence the corrected value is later compared against.
+
 async function applyCorrections({ complaintId, changes, role, userId, note }) {
   const client = await db.connect();
 
@@ -178,10 +167,6 @@ async function applyCorrections({ complaintId, changes, role, userId, note }) {
       [changes.category || complaint.category, changes.priority || complaint.priority, complaintId]
     );
 
-    // The correction is not written to complaint_status_history: that table is the
-    // status timeline, and adding an entry with the status unchanged would show up
-    // in the UI as a step that never happened. ai_feedback already records who
-    // corrected what, and when.
 
     await client.query('COMMIT');
 

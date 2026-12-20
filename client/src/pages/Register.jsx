@@ -157,7 +157,7 @@ function Register() {
 
         <Button type="submit" loading={loading} disabled={loading} className="w-full">
           {loading ? 'Registering...' : 'Register'}
-        </Button>
+      </Button>
       </form>
 
       <p className="mt-4 text-center text-sm text-slate-600">

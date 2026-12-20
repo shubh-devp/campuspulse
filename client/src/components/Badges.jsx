@@ -1,9 +1,5 @@
 import { Badge } from './ui/Badge'
 
-// Status and priority deliberately look different:
-//   status   -> soft pill with a dot  (what stage the complaint is at)
-//   priority -> small uppercase text with a dot (how urgent it is)
-// That way a table row shows both without either shouting.
 
 const STATUS_TONES = {
   open: 'info',

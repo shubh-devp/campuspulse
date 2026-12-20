@@ -2,12 +2,7 @@ const express = require('express');
 
 const db = require('../config/db');
 const { authMiddleware, roleMiddleware } = require('../middleware/auth');
-const {
-  uploadImages,
-  persistImages,
-  finalizeUploads,
-  deleteUploadedFiles,
-} = require('../middleware/upload');
+const { uploadImages, deleteUploadedFiles } = require('../middleware/upload');
 const { predictComplaint } = require('../services/aiClassifier');
 const { classifyImage } = require('../services/cvClassifier');
 const { findDuplicate } = require('../services/duplicateDetector');
@@ -35,7 +30,6 @@ const { buildInsights } = require('../services/aiInsights');
 
 const router = express.Router();
 
-// Every complaint route needs a logged-in user
 router.use(authMiddleware);
 
 const ALLOWED_STATUSES = [
@@ -49,7 +43,6 @@ const ALLOWED_STATUSES = [
   'reopened',
 ];
 
-// Which status may follow which. Kept as a plain object so it is easy to read and change.
 const ALLOWED_TRANSITIONS = {
   open: ['assigned', 'rejected', 'duplicate'],
   assigned: ['in_progress', 'rejected', 'duplicate'],
@@ -61,7 +54,6 @@ const ALLOWED_TRANSITIONS = {
   duplicate: [],
 };
 
-// Columns we are happy to send back to the client
 const COMPLAINT_COLUMNS = `id, title, description, category, location, priority, status,
                            issue_cluster_id, created_at, updated_at, resolved_at`;
 
@@ -74,7 +66,6 @@ function isStaffOrAdmin(role) {
   return role === 'staff' || role === 'admin';
 }
 
-// Create a notification for a specific user about a complaint event
 async function createNotification(dbClient, userId, type, title, message, complaintId) {
   try {
     await dbClient.query(
@@ -87,7 +78,6 @@ async function createNotification(dbClient, userId, type, title, message, compla
   }
 }
 
-// Send lifecycle notifications
 async function sendComplaintNotifications(dbClient, complaintId, title, status, reporterId, event, extra = {}) {
   const relatedComplaintId = complaintId;
 
@@ -139,14 +129,11 @@ async function sendComplaintNotifications(dbClient, complaintId, title, status, 
   }
 }
 
-// A complaint may be given to a staff member while it is still being worked on
 const ASSIGNABLE_STATUSES = ['open', 'reopened', 'assigned', 'in_progress'];
 
-// Duplicate checking only compares against complaints that are still being worked on
 const ACTIVE_STATUSES = ['open', 'assigned', 'in_progress'];
 const ACTIVE_COMPLAINTS_LIMIT = 100;
 
-// Clusters also only grow while they are open, and only 100 are considered at a time
 const OPEN_CLUSTER_LIMIT = 100;
 
 // One row per analysis, always inside the caller's transaction
@@ -159,7 +146,6 @@ function insertPrediction(client, complaintId, modelType, summary, confidence) {
 }
 
 // Recent active complaints with the places extracted from them, which the duplicate
-// check uses to tell "the same problem" apart from "the same problem elsewhere"
 async function loadActiveComplaints() {
   const result = await db.query(
     `SELECT c.id, c.title, c.description,
@@ -181,8 +167,7 @@ async function loadActiveComplaints() {
   }));
 }
 
-// Open issue clusters, represented by the complaint that started them. The places
-// and facilities of that first complaint are what the clustering rule compares with.
+
 async function loadOpenClusters() {
   const result = await db.query(
     `SELECT ic.id, ic.title, ic.description, ic.location, ic.category,
@@ -213,8 +198,7 @@ async function loadOpenClusters() {
   });
 }
 
-// Returns null when there is no such complaint. Permission is the caller's concern,
-// so this stays a plain read.
+
 async function loadComplaintDetail(complaintId) {
   const complaintResult = await db.query(
     `SELECT ${COMPLAINT_COLUMNS}, user_id FROM complaints WHERE id = $1`,
@@ -245,8 +229,7 @@ async function loadComplaintDetail(complaintId) {
     [complaintId]
   );
 
-  // Every analysis for this complaint: the classifier, the extracted entities, the
-  // images and, when one was found, the duplicate warning
+ 
   const predictionResult = await db.query(
     `SELECT id, model_type, prediction, confidence, created_at
      FROM ai_predictions
@@ -261,7 +244,6 @@ async function loadComplaintDetail(complaintId) {
   const entityValues = parseSummary(entityRow?.prediction);
   const duplicateValues = duplicateRow ? parseSummary(duplicateRow.prediction) : null;
 
-  // One CV row per analysed image, so each photo can show its own tag
   const analysisByImage = new Map();
   predictions
     .filter((row) => row.model_type === CV_MODEL_TYPE)
@@ -271,7 +253,6 @@ async function loadComplaintDetail(complaintId) {
         analysisByImage.set(values.image, {
           category: values.imageCategory,
           confidence: row.confidence === null ? null : Number(row.confidence),
-          // The row says which kind of analysis this is, the summary says which model ran
           model_type: values.model || row.model_type,
         });
       }
@@ -282,7 +263,6 @@ async function loadComplaintDetail(complaintId) {
     image_analysis: analysisByImage.get(image.id) || null,
   }));
 
-  // The cluster this complaint was grouped into, with how many complaints it holds
   let cluster = null;
 
   if (complaint.issue_cluster_id) {
@@ -340,7 +320,6 @@ const feedbackResult = await db.query(
     };
 }
 
-// The same fields the detail view shows, so nothing extra leaves the app
 function buildAiContext(detail) {
   const imageTag = detail.images.find((image) => image.image_analysis)?.image_analysis;
 
@@ -360,8 +339,7 @@ function buildAiContext(detail) {
   };
 }
 
-// Shared by the two text generation endpoints. Never writes anything: the complaint,
-// its status, its assignment and its resolution are left exactly as they were.
+
 async function handleAiRequest(req, res, generate) {
   const complaintId = parseComplaintId(req.params.id);
 
@@ -378,8 +356,7 @@ async function handleAiRequest(req, res, generate) {
 
     res.json(await generate(buildAiContext(detail)));
   } catch (error) {
-    // Gemini being missing, slow or unhappy is a 503, and says nothing about the
-    // complaint itself. The rest of the app keeps working either way.
+
     if (error instanceof GeminiError) {
       return res.status(503).json({ message: error.message });
     }
@@ -389,8 +366,7 @@ async function handleAiRequest(req, res, generate) {
   }
 }
 
-// POST /api/complaints
-// Accepts JSON or multipart/form-data (with an optional "images" file field)
+
 router.post('/', roleMiddleware('student'), uploadImages, async (req, res) => {
   const { title, description, location } = req.body;
 
@@ -403,44 +379,27 @@ router.post('/', roleMiddleware('student'), uploadImages, async (req, res) => {
     return res.status(400).json({ message: 'Title, description and location are required' });
   }
 
-  // Everything the AI layer looks at happens before the transaction is opened, so no
-  // database connection is held while Python runs or while the images are being
-  // stored. The two scripts, the two candidate queries and the image upload do not
-  // depend on each other, so they run together.
+
   const primaryImage = (req.files || [])[0] || null;
 
-  let prediction;
-  let imageAnalysis;
-  let activeComplaints;
-  let openClusters;
-  let storedImages;
-
-  try {
-    [prediction, imageAnalysis, activeComplaints, openClusters, storedImages] = await Promise.all([
-      predictComplaint({ title: cleanTitle, description: cleanDescription }),
-      primaryImage ? classifyImage(primaryImage.path) : Promise.resolve(null),
-      loadActiveComplaints(),
-      loadOpenClusters(),
-      persistImages(req.files),
-    ]);
-  } catch (error) {
-    // Nothing was written yet, so the images are removed again
-    await deleteUploadedFiles(req.files);
-    console.error('Complaint analysis error:', error.message);
-    return res.status(500).json({ message: 'Could not submit the complaint, please try again' });
-  }
+  const [prediction, imageAnalysis, activeComplaints, openClusters] = await Promise.all([
+    predictComplaint({ title: cleanTitle, description: cleanDescription }),
+    primaryImage ? classifyImage(primaryImage.path) : Promise.resolve(null),
+    loadActiveComplaints(),
+    loadOpenClusters(),
+  ]);
 
   const category = prediction ? prediction.category : null;
   const priority = prediction ? prediction.priority : 'medium';
   const entities = prediction ? prediction.entities : { locations: [], facilities: [] };
 
-  // Compared against the complaints that are still open or being worked on
+ 
   const duplicate = findDuplicate(
     { title: cleanTitle, description: cleanDescription, locations: entities.locations },
     activeComplaints
   );
 
-  // Compared against the open clusters about the same place and facility
+  
   const clusterMatch = findCluster(
     {
       title: cleanTitle,
@@ -457,8 +416,7 @@ router.post('/', roleMiddleware('student'), uploadImages, async (req, res) => {
   try {
     await client.query('BEGIN');
 
-    // The complaint joins the matching cluster or starts one of its own, so every
-    // complaint belongs to exactly one cluster
+  
     let issueClusterId;
 
     if (clusterMatch) {
@@ -476,9 +434,7 @@ router.post('/', roleMiddleware('student'), uploadImages, async (req, res) => {
       issueClusterId = clusterResult.rows[0].id;
     }
 
-    // category and priority come from the model, with NULL / 'medium' as the fallback.
-    // status and the cluster stay out of the request body, so the client cannot set
-    // them. user_id always comes from the verified token.
+
     const complaintResult = await client.query(
       `INSERT INTO complaints (user_id, title, description, category, location, priority, status, issue_cluster_id)
        VALUES ($1, $2, $3, $4, $5, $6, 'open', $7)
@@ -496,7 +452,7 @@ router.post('/', roleMiddleware('student'), uploadImages, async (req, res) => {
 
     const complaint = complaintResult.rows[0];
 
-    // One row per analysis, kept in the same transaction as the complaint
+ 
     if (prediction) {
       await insertPrediction(
         client,
@@ -528,23 +484,19 @@ router.post('/', roleMiddleware('student'), uploadImages, async (req, res) => {
       [complaint.id, req.user.id]
     );
 
-    // The images are already stored at this point, so their URLs are written in the
-    // same transaction as the complaint and removed again if anything fails
-    const files = req.files || [];
     const images = [];
 
-    for (let index = 0; index < files.length; index += 1) {
+    for (const file of req.files || []) {
       const imageResult = await client.query(
         `INSERT INTO complaint_images (complaint_id, file_url, file_name)
          VALUES ($1, $2, $3)
          RETURNING id, file_url, file_name`,
-        [complaint.id, storedImages[index].url, files[index].originalname]
+        [complaint.id, `/uploads/${file.filename}`, file.originalname]
       );
       images.push(imageResult.rows[0]);
     }
 
-    // Stored here because the image row only gets its id above. The photo itself was
-    // already classified, on the primary (first) image, before the transaction.
+
     if (imageAnalysis && images.length > 0) {
       await insertPrediction(
         client,
@@ -558,9 +510,6 @@ router.post('/', roleMiddleware('student'), uploadImages, async (req, res) => {
 await client.query('COMMIT');
 
      await sendComplaintNotifications(client, complaint.id, complaint.title, complaint.status, req.user.id, 'submitted');
-
-     // The complaint is saved, so the local copies of the cloud-hosted images can go
-     await finalizeUploads(req.files);
 
      res.status(201).json({
        message: 'Complaint submitted successfully',
@@ -595,8 +544,7 @@ await client.query('COMMIT');
   }
 });
 
-// GET /api/complaints  (admin only)
-// Every complaint in the system, with search, filters and pagination
+
 router.get('/', roleMiddleware('admin'), async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1
@@ -658,8 +606,7 @@ router.get('/', roleMiddleware('admin'), async (req, res) => {
        WHERE ${whereClause}
        ORDER BY c.created_at DESC
        LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`,
-      // The model type is paged in after the filters, so it has to sit after
-      // limit and offset to match the placeholders above
+
       [...params, limit, offset, DUPLICATE_MODEL_TYPE]
     );
 
@@ -678,8 +625,7 @@ router.get('/', roleMiddleware('admin'), async (req, res) => {
   }
 });
 
-// GET /api/complaints/my
-// Declared before '/:id' so that "my" is not treated as an id
+
 router.get('/my', async (req, res) => {
   try {
     const result = await db.query(
@@ -697,12 +643,10 @@ router.get('/my', async (req, res) => {
   }
 });
 
-// GET /api/complaints/assigned
-// Declared before '/:id' so that "assigned" is not treated as an id
+
 router.get('/assigned', roleMiddleware('staff', 'admin'), async (req, res) => {
   try {
-    // DISTINCT ON keeps only the newest assignment row for each complaint, so a
-    // reassigned complaint is listed once and only for the staff member who has it now
+
     const result = await db.query(
       `SELECT id, title, description, category, location, priority, status,
               created_at, updated_at, resolved_at, assigned_at, completed_at

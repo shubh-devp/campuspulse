@@ -1,4 +1,3 @@
-// Small helpers shared by the navbar, protected routes and the login page
 
 export function getToken() {
   return localStorage.getItem('token')
@@ -12,7 +11,6 @@ export function getStoredUser() {
   }
 }
 
-// Where each role lands after logging in
 export function dashboardPathFor(role) {
   if (role === 'admin') {
     return '/admin/dashboard'
@@ -23,7 +21,6 @@ export function dashboardPathFor(role) {
   return '/student/dashboard'
 }
 
-// First breadcrumb for the pages every role shares (notifications, profile)
 export function roleCrumb(role) {
   const labels = { student: 'Student', staff: 'Staff', admin: 'Admin' }
   return { label: labels[role] || 'Student', to: dashboardPathFor(role) }

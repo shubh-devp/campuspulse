@@ -1,6 +1,5 @@
 const jwt = require('jsonwebtoken');
 
-// Reads the "Authorization: Bearer <token>" header and puts the logged-in user on req.user
 function authMiddleware(req, res, next) {
   const authHeader = req.headers.authorization;
 
@@ -22,7 +21,6 @@ function authMiddleware(req, res, next) {
   }
 }
 
-// Allows only certain roles, for example roleMiddleware('staff', 'admin')
 function roleMiddleware(...allowedRoles) {
   return (req, res, next) => {
     if (!req.user || !allowedRoles.includes(req.user.role)) {

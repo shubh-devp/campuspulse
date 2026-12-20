@@ -17,8 +17,7 @@ import {
   ErrorState,
 } from '../components/ui'
 
-// Step 3 of the admin flow: recurring problems, grouped, with the complaints
-// that make up each group.
+
 function AdminClusters() {
   const token = getToken()
   const { id: clusterIdFromUrl } = useParams()
@@ -46,7 +45,7 @@ function AdminClusters() {
     loadClusters()
   }, [])
 
-  // Opening /admin/clusters/:id loads that cluster straight away
+ 
   useEffect(() => {
     if (clusterIdFromUrl) {
       openCluster(clusterIdFromUrl)

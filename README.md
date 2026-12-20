@@ -58,7 +58,8 @@ What exists today:
 - Students get in-app notifications for the events on their complaints, and can rate a
   resolved complaint once
 
-Not implemented yet: Socket.IO realtime updates, automated tests and deployment setup.
+Socket.IO realtime updates are not implemented. The server has automated tests
+(node:test) for authentication, role checks, rate limiting and the startup check.
 
 ## AI layer
 
@@ -334,7 +335,7 @@ server.
 | ------ | -------- | ------ | ------- |
 | GET | `/api/health` | public | Confirm the backend is running |
 | POST | `/api/auth/register-student` | public | Register a new student |
-| POST | `/api/auth/register` | admin | Create a staff or admin account |
+| POST | `/api/auth/register-student` | public | Register a new student |
 | POST | `/api/auth/login` | public | Log in and receive a JWT |
 | GET | `/api/auth/me` | logged in | Current logged-in user |
 | POST | `/api/complaints` | student | Submit a complaint, optionally with images |
@@ -709,3 +710,11 @@ where it expects.
 - **Retraining is a deliberate, offline step.** Nothing retrains on its own. Run the
   evaluation described in the AI layer section, and only promote a model that measured
   better than the one in use.
+- **The upload type check trusts the browser-declared MIME type.** Multer reads
+  `image/jpeg` and `image/png` from the `Content-Type` that the browser sends. A
+  manipulated request could send a different file type, so do not treat this as a
+  security boundary.
+- **Rate limiting is in memory per instance.** `express-rate-limit` stores hit counts in
+  the process heap. With more than one server instance, each has its own counter, so a
+  user could make up to `LOGIN_RATE_LIMIT_MAX × N` attempts before being blocked on all
+  of them.

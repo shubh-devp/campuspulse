@@ -2,9 +2,7 @@ import { useState } from 'react'
 import api from '../api'
 import { Button, Select, Textarea } from './ui'
 
-// Mirrors the lists the API accepts, which are the same lists the classifier is
-// limited to. Offering anything else would let a person invent a category the
-// pipeline could never have produced.
+// Mirrors the lists the API accepts, which are the same lists the classifier 
 const CATEGORY_OPTIONS = ['Infrastructure', 'IT & Network', 'Sanitation', 'Electrical', 'General'].map(
   (category) => ({ value: category, label: category })
 )
@@ -14,9 +12,7 @@ const PRIORITY_OPTIONS = ['low', 'medium', 'high', 'urgent'].map((priority) => (
   label: priority.charAt(0).toUpperCase() + priority.slice(1),
 }))
 
-// Lets a staff member or an admin overrule what the classifier decided. Saving does
-// not touch the stored prediction: the disagreement is written to ai_feedback so the
-// model's answer and the human's answer can be compared later.
+
 function ClassificationCorrection({ complaint, token, onCorrected }) {
   const [category, setCategory] = useState(complaint.category || '')
   const [priority, setPriority] = useState(complaint.priority || '')
@@ -42,7 +38,6 @@ function ClassificationCorrection({ complaint, token, onCorrected }) {
       setMessage(response.data.message || 'Correction saved')
       setNote('')
       // The page merges the updated category and priority in rather than refetching,
-      // so this card stays on screen and the confirmation above is actually readable
       onCorrected(response.data.complaint)
     } catch (err) {
       setError(err.response?.data?.message || 'Could not save the correction')

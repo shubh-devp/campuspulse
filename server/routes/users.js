@@ -8,7 +8,7 @@ const router = express.Router();
 router.use(authMiddleware);
 
 // GET /api/users/staff  (admin only)
-// Staff accounts with workload information
+
 router.get('/staff', roleMiddleware('admin'), async (req, res) => {
   try {
     const result = await db.query(
