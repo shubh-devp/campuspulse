@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
+const cloudinary = require('cloudinary').v2;
 
 const UPLOAD_DIR = path.join(__dirname, '..', 'uploads');
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB per image
@@ -11,7 +12,6 @@ fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, UPLOAD_DIR),
-  // Unique name: timestamp + random number + the original extension
   filename: (req, file, cb) => {
     const extension = path.extname(file.originalname).toLowerCase();
     cb(null, `${Date.now()}-${Math.round(Math.random() * 1e9)}${extension}`);
@@ -47,6 +47,66 @@ function uploadImages(req, res, next) {
   });
 }
 
+// Cloudinary config — only used when all three env vars are set
+const CLOUDINARY_CLOUD_NAME = process.env.CLOUDINARY_CLOUD_NAME || '';
+const CLOUDINARY_API_KEY = process.env.CLOUDINARY_API_KEY || '';
+const CLOUDINARY_API_SECRET = process.env.CLOUDINARY_API_SECRET || '';
+const useCloudinary = !!(CLOUDINARY_CLOUD_NAME && CLOUDINARY_API_KEY && CLOUDINARY_API_SECRET);
+
+if (useCloudinary) {
+  cloudinary.config({
+    cloud_name: CLOUDINARY_CLOUD_NAME,
+    api_key: CLOUDINARY_API_KEY,
+    api_secret: CLOUDINARY_API_SECRET,
+  });
+}
+
+// Upload files from disk to Cloudinary, store URLs on req.cloudinaryUrls
+async function persistImages(req) {
+  if (!useCloudinary || !req.files || req.files.length === 0) {
+    return;
+  }
+
+  const urls = [];
+  for (const file of req.files) {
+    try {
+      const result = await cloudinary.uploader.upload(file.path, {
+        folder: 'campuspulse',
+      });
+      urls.push({ id: file.filename, url: result.secure_url });
+    } catch (err) {
+      console.error('Cloudinary upload failed for', file.filename, err.message);
+      for (const uploaded of urls) {
+        try {
+          await cloudinary.uploader.destroy(`campuspulse/${uploaded.id}`);
+        } catch (_) {}
+      }
+      throw err;
+    }
+  }
+  req.cloudinaryUrls = urls;
+}
+
+// Remove Cloudinary files — called when the transaction rolls back
+async function destroyCloudinaryFiles(req) {
+  if (!useCloudinary || !req.cloudinaryUrls || req.cloudinaryUrls.length === 0) {
+    return;
+  }
+  await Promise.all(
+    req.cloudinaryUrls.map((item) =>
+      cloudinary.uploader.destroy(`campuspulse/${item.id}`).catch(() => {})
+    )
+  );
+}
+
+// Called after a successful transaction commit — local copies of cloud files are
+// no longer needed (the Python classifier already read them by path)
+async function finalizeUploads(req) {
+  if (useCloudinary && req.files && req.files.length > 0) {
+    await deleteUploadedFiles(req.files);
+  }
+}
+
 async function deleteUploadedFiles(files) {
   if (!files || files.length === 0) {
     return;
@@ -54,4 +114,4 @@ async function deleteUploadedFiles(files) {
   await Promise.all(files.map((file) => fs.promises.unlink(file.path).catch(() => {})));
 }
 
-module.exports = { uploadImages, deleteUploadedFiles, UPLOAD_DIR };
+module.exports = { uploadImages, persistImages, finalizeUploads, destroyCloudinaryFiles, deleteUploadedFiles, UPLOAD_DIR };

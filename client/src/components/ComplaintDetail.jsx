@@ -1,4 +1,4 @@
-import { API_ORIGIN } from '../api'
+import { imageUrl } from '../api'
 import { Card } from './ui'
 import StatusTimeline from './StatusTimeline'
 import { StatusBadge, PriorityBadge, CategoryBadge } from './Badges'
@@ -175,13 +175,13 @@ function ComplaintDetail({
             {images.map((image) => (
               <a
                 key={image.id}
-                href={`${API_ORIGIN}${image.file_url}`}
+                href={imageUrl(image.file_url)}
                 target="_blank"
                 rel="noreferrer"
                 className="group block w-32"
               >
                 <img
-                  src={`${API_ORIGIN}${image.file_url}`}
+                  src={imageUrl(image.file_url)}
                   alt={image.file_name}
                   className="h-32 w-32 rounded-md border border-slate-200 object-cover transition-opacity group-hover:opacity-90"
                 />

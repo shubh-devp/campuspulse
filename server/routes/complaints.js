@@ -2,7 +2,7 @@ const express = require('express');
 
 const db = require('../config/db');
 const { authMiddleware, roleMiddleware } = require('../middleware/auth');
-const { uploadImages, deleteUploadedFiles } = require('../middleware/upload');
+const { uploadImages, persistImages, finalizeUploads, destroyCloudinaryFiles, deleteUploadedFiles } = require('../middleware/upload');
 const { predictComplaint } = require('../services/aiClassifier');
 const { classifyImage } = require('../services/cvClassifier');
 const { findDuplicate } = require('../services/duplicateDetector');
@@ -389,6 +389,9 @@ router.post('/', roleMiddleware('student'), uploadImages, async (req, res) => {
     loadOpenClusters(),
   ]);
 
+  // Upload images to Cloudinary before the transaction opens
+  await persistImages(req);
+
   const category = prediction ? prediction.category : null;
   const priority = prediction ? prediction.priority : 'medium';
   const entities = prediction ? prediction.entities : { locations: [], facilities: [] };
@@ -484,14 +487,19 @@ router.post('/', roleMiddleware('student'), uploadImages, async (req, res) => {
       [complaint.id, req.user.id]
     );
 
+    const cloudinaryUrls = req.cloudinaryUrls || [];
     const images = [];
 
-    for (const file of req.files || []) {
+    for (const [index, file] of (req.files || []).entries()) {
+      const fileUrl = cloudinaryUrls[index]
+        ? cloudinaryUrls[index].url
+        : `/uploads/${file.filename}`;
+
       const imageResult = await client.query(
         `INSERT INTO complaint_images (complaint_id, file_url, file_name)
          VALUES ($1, $2, $3)
          RETURNING id, file_url, file_name`,
-        [complaint.id, `/uploads/${file.filename}`, file.originalname]
+        [complaint.id, fileUrl, file.originalname]
       );
       images.push(imageResult.rows[0]);
     }
@@ -508,6 +516,8 @@ router.post('/', roleMiddleware('student'), uploadImages, async (req, res) => {
     }
 
 await client.query('COMMIT');
+
+     await finalizeUploads(req);
 
      await sendComplaintNotifications(client, complaint.id, complaint.title, complaint.status, req.user.id, 'submitted');
 
@@ -536,6 +546,7 @@ await client.query('COMMIT');
     });
   } catch (error) {
     await client.query('ROLLBACK');
+    await destroyCloudinaryFiles(req);
     await deleteUploadedFiles(req.files);
     console.error('Create complaint error:', error.message);
     res.status(500).json({ message: 'Could not submit the complaint, please try again' });
